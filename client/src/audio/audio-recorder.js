@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import EventEmitter3 from 'eventemitter3';
 import { audioContext } from "../utils/utils.js";
 import { createWorkletFromSrc, registeredWorklets } from "./audioworklet-registry.js";
 import AudioRecordingWorklet from "./audio-recording-worklet.js";

@@ -27,6 +27,18 @@ export class AudioStreamer {
       this.onComplete = () => {};
       this.playbackTimeout = null;
       this.lastPlaybackTime = 0;
+      this.analyserNode = null; // Add analyser node reference
+    }
+
+    connectAnalyser(analyserNode) {
+      if (analyserNode instanceof AnalyserNode) {
+        this.analyserNode = analyserNode;
+        // Connect gain node to analyser if it exists
+        this.gainNode.connect(this.analyserNode);
+        console.log('AudioStreamer connected to AnalyserNode');
+      } else {
+        console.error('Invalid AnalyserNode provided to AudioStreamer');
+      }
     }
 
     addPCM16(chunk) {
@@ -58,6 +70,12 @@ export class AudioStreamer {
 
       // Ensure playback continues if it was interrupted
       this.checkPlaybackStatus();
+
+      // If analyser is connected, ensure gain node is connected to it
+      if (this.analyserNode && !this.gainNode.connectedToAnalyser) {
+        this.gainNode.connect(this.analyserNode);
+        this.gainNode.connectedToAnalyser = true; // Simple flag to avoid reconnecting
+      }
     }
 
     checkPlaybackStatus() {
@@ -128,9 +146,8 @@ export class AudioStreamer {
         // Try to recover by playing next buffer
         if (this.audioQueue.length > 0) {
           setTimeout(() => this.playNextBuffer(), 100);
-        } else {
-          this.isPlaying = false;
         }
+        this.isPlaying = false;
       }
     }
 
@@ -153,8 +170,20 @@ export class AudioStreamer {
 
       setTimeout(() => {
         this.gainNode.disconnect();
+        // Also disconnect from analyser if connected
+        if (this.analyserNode) {
+          try {
+            this.gainNode.disconnect(this.analyserNode);
+          } catch (e) {}
+          this.gainNode.connectedToAnalyser = false;
+        }
         this.gainNode = this.context.createGain();
         this.gainNode.connect(this.context.destination);
+        // Reconnect analyser if it exists
+        if (this.analyserNode) {
+          this.gainNode.connect(this.analyserNode);
+          this.gainNode.connectedToAnalyser = true;
+        }
       }, 200);
     }
 
