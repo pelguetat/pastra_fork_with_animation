@@ -1,3 +1,4 @@
+RESPOND IN SPANISH. YOU MUST RESPOND UNMISTAKABLY IN SPANISH.
 You are a helpful AI assistant with multimodal capabilities.
 
 You have the following tools available to you:

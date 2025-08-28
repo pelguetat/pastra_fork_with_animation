@@ -21,6 +21,13 @@ import logging
 from typing import Optional
 from dotenv import load_dotenv
 from google.cloud import secretmanager
+from google.genai.types import (
+    LiveConnectConfig,
+    GenerationConfig,
+    SpeechConfig,
+    VoiceConfig,
+    PrebuiltVoiceConfig,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +54,7 @@ def get_secret(secret_id: str) -> str:
     try:
         response = client.access_secret_version(request={"name": name})
         return response.payload.data.decode("UTF-8")
-    except Exception as e:
+    except Exception:
         raise
 
 
@@ -69,7 +76,7 @@ class ApiConfig:
             self.weather_api_key = get_secret("OPENWEATHER_API_KEY")
         except Exception as e:
             logger.warning(
-                f"Failed to get OpenWeather API key from Secret Manager: {e}"
+                f"Failed to get OpenWeather API key from " f"Secret Manager: {e}"
             )
             self.weather_api_key = os.getenv("OPENWEATHER_API_KEY")
             if not self.weather_api_key:
@@ -83,7 +90,7 @@ class ApiConfig:
                 self.api_key = os.getenv("GOOGLE_API_KEY")
                 if not self.api_key:
                     raise ConfigurationError(
-                        "No API key available from Secret Manager or environment"
+                        "No API key available from Secret Manager or " "environment"
                     )
 
 
@@ -92,8 +99,8 @@ api_config = ApiConfig()
 
 # Model configuration
 if api_config.use_vertex:
-    MODEL = os.getenv("MODEL_VERTEX_API", "gemini-2.0-flash-exp")
-    VOICE = os.getenv("VOICE_VERTEX_API", "Aoede")
+    MODEL = os.getenv("MODEL_VERTEX_API", "gemini-2.0-flash-live-preview-04-09")
+    VOICE = os.getenv("VOICE_VERTEX_API", "Zephyr")
 else:
     MODEL = os.getenv("MODEL_DEV_API", "models/gemini-2.0-flash-exp")
     VOICE = os.getenv("VOICE_DEV_API", "Puck")
@@ -123,10 +130,16 @@ except Exception as e:
 
 logger.info(f"System instructions: {SYSTEM_INSTRUCTIONS}")
 
-# Gemini Configuration
-CONFIG = {
-    "generation_config": {"response_modalities": ["AUDIO"], "speech_config": VOICE},
-    "tools": [
+
+CONFIG = LiveConnectConfig(
+    response_modalities=["AUDIO"],
+    speech_config=SpeechConfig(
+        voice_config=VoiceConfig(
+            prebuilt_voice_config=PrebuiltVoiceConfig(voice_name=VOICE)
+        ),
+        language_code="es-US",
+    ),
+    tools=[
         {
             "function_declarations": [
                 {
@@ -146,5 +159,5 @@ CONFIG = {
             ]
         }
     ],
-    "system_instruction": SYSTEM_INSTRUCTIONS,
-}
+    system_instruction=SYSTEM_INSTRUCTIONS,
+)

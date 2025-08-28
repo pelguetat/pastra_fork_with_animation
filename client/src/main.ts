@@ -179,10 +179,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (api.isSpeaking) {
         audioStreamer.stop();
         api.isSpeaking = false;
-        interruptButton.style.display = 'none';
         // viewer.setResponseActive(false); // Remove this
-        logMessage('System: Interrupted model speech');
-        // api.sendInterrupt(); // Commented out - Method seems missing
+
       }
 
       await audioContext.resume();
@@ -247,7 +245,7 @@ document.addEventListener('DOMContentLoaded', () => {
         interruptButton.style.display = 'none';
         // viewer.setResponseActive(false); // Remove this
         logMessage('System: Interrupted model speech by text input');
-        // api.sendInterrupt(); // Commented out - Method seems missing
+        api.sendInterrupt(); // Commented out - Method seems missing
     }
 
     // Send text message
