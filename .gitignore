@@ -186,3 +186,11 @@ concatenated_files.txt
 google_copyright_html.txt
 google_copyright_python.txt
 prepend_copyright.py
+
+# Google Cloud credentials
+service_account.json
+**/service_account.json
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
