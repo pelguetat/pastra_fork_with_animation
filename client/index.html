@@ -25,16 +25,41 @@
   
   <!-- Favicon -->
   <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+  
+  <!-- Live2D Cubism 4 Core SDK - Required for Live2D model rendering -->
+  <!-- Note: The Cubism SDK is proprietary. For production, download from: -->
+  <!-- https://www.live2d.com/en/sdk/download/web/ -->
+  <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
   <style>
-    /* Add style for the character canvas */
+    /* Style for the Live2D character canvas */
     #characterCanvas {
-      position: fixed; /* Or absolute, depending on layout */
-      top: 50px; /* Adjust as needed */
-      right: 20px; /* Adjust as needed */
-      width: 300px; /* Adjust as needed */
-      height: 400px; /* Adjust as needed */
-      z-index: 10; /* Ensure it's above other elements if needed */
-      pointer-events: none; /* Allow clicks to pass through if desired */
+      position: fixed;
+      top: 50px;
+      right: 20px;
+      width: 350px;
+      height: 450px;
+      z-index: 10;
+      pointer-events: none; /* Allow clicks to pass through */
+      border-radius: 12px;
+      /* Optional: Add subtle shadow for depth */
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.15));
+    }
+    
+    /* Loading indicator for Live2D model */
+    #characterLoading {
+      position: fixed;
+      top: 50px;
+      right: 20px;
+      width: 350px;
+      height: 450px;
+      z-index: 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.1);
+      border-radius: 12px;
+      color: #666;
+      font-size: 14px;
     }
   </style>
 </head>
@@ -69,39 +94,39 @@
     <video id="videoPreview" autoplay playsinline class="hidden"></video>
   </div>
 
-  <!-- Add Canvas for the Character -->
+  <!-- Loading indicator (hidden when model loads) -->
+  <div id="characterLoading">Loading character...</div>
+
+  <!-- Canvas for the Live2D Character -->
   <canvas id="characterCanvas"></canvas>
 
   <div id="output"></div>
 
-  <!-- Load EventEmitter3 first -->
-  <!-- <script src="https://cdn.jsdelivr.net/npm/eventemitter3@5.0.1/dist/eventemitter3.umd.min.js"></script> -->
-  <!-- Vite handles module loading, including dependencies like EventEmitter3 if imported in main.ts -->
-
   <!-- Load the main script processed by Vite -->
   <script type="module" src="/src/main.ts"></script>
-
-  <!-- Remove the old inline script block -->
-  <!-- 
-  <script type="module">
-    // ... ALL THE OLD JAVASCRIPT CODE ...
+  
+  <script>
+    // Hide loading indicator when model loads
+    document.addEventListener('DOMContentLoaded', () => {
+      const canvas = document.getElementById('characterCanvas');
+      const loading = document.getElementById('characterLoading');
+      
+      // Check periodically if model is loaded (canvas has content)
+      const checkLoaded = setInterval(() => {
+        // Simple check: if canvas has been drawn to, hide loading
+        const ctx = canvas.getContext('webgl') || canvas.getContext('webgl2');
+        if (ctx) {
+          loading.style.display = 'none';
+          clearInterval(checkLoaded);
+        }
+      }, 500);
+      
+      // Fallback: hide after 10 seconds regardless
+      setTimeout(() => {
+        loading.style.display = 'none';
+        clearInterval(checkLoaded);
+      }, 10000);
+    });
   </script>
-  -->
-
-  <!-- Add CSS for interrupted message -->
-  <!-- CSS can remain here or be moved into style.css -->
-  <!-- 
-  <style>
-    .interrupted-message {
-      color: #ff6b6b;
-      font-style: italic;
-      margin: 4px 0;
-      padding: 4px 8px;
-      border-left: 3px solid #ff6b6b;
-      background-color: rgba(255, 107, 107, 0.1);
-    }
-  </style>
-  -->
-  <!-- Ensure this style is either here or in styles/style.css -->
 </body>
 </html>

@@ -1,19 +1,24 @@
 # Project Pastra - Client Application
 
-This README provides details about the client-side component of Project Pastra. The client is a web application built with Vanilla JavaScript, HTML, and CSS, designed to interact with the backend server and Google's Gemini API to provide a multimodal chat experience.
+This README provides details about the client-side component of Project Pastra. The client is a web application built with TypeScript, PixiJS, and HTML/CSS, designed to interact with the backend server and Google's Gemini API to provide a multimodal chat experience with Live2D character animation.
 
 ## Overview
 
 The client application is responsible for:
 
 - **User Interface (UI):** Providing a responsive and intuitive web interface for users to interact with the AI. This includes both a development UI (`index.html`) and a mobile-optimized UI (`mobile.html`).
+- **Live2D Character Display:** Rendering and animating a Live2D (Cubism) character model with:
+    - Real-time lip-sync based on audio output
+    - Automatic blinking animation
+    - Expression support (happy, sad, angry, etc.)
+    - Idle animations
 - **Input Handling:** Capturing user inputs including:
     - Voice input via microphone using WebAudio API.
     - Text input from text fields.
     - Webcam and screen sharing video streams via MediaStream API.
 - **Output Rendering:** Displaying AI responses, including:
     - Text responses in a chat-like interface.
-    - Audio responses played back using WebAudio API.
+    - Audio responses played back using WebAudio API with lip-sync to the character.
     - Video streams from webcam and screen sharing.
 - **WebSocket Communication:** Establishing and managing a WebSocket connection with the backend server (`server` component) to send user inputs and receive AI responses in real-time.
 - **Media Processing:** Handling audio recording, audio streaming, and video capture for multimedia interactions.
@@ -25,43 +30,92 @@ The `client` directory is structured into several key components:
 - **`index.html`**: The main HTML file for the **development user interface**. This UI includes more detailed logging and debugging features for development and testing.
 - **`mobile.html`**: The HTML file for the **production, mobile-optimized user interface**. This UI is designed for a cleaner and more streamlined user experience, especially on mobile devices.
 - **`styles/`**: Contains CSS stylesheets for both the development (`style.css`) and mobile (`mobile-style.css`) UIs.
-- **`src/`**:  Holds all the JavaScript source code, organized into subdirectories:
-    - **`api/`**:  Contains modules for API communication:
-        - **`gemini-api.js`**:  Handles WebSocket connection and communication with the backend server. Manages sending different types of messages (audio, text, image, end signals) and receiving responses.
-    - **`audio/`**:  Contains modules for audio processing:
-        - **`audio-recorder.js`**:  Handles audio recording from the microphone using WebAudio API, including starting, stopping, muting, and unmuting recording. Emits 'data' events with base64 encoded audio chunks.
-        - **`audio-recording-worklet.js`**:  An AudioWorklet processor for efficient real-time audio processing and chunking.
-        - **`audio-streamer.js`**:  Handles streaming and playback of audio received from the server using WebAudio API. Manages audio buffer queue, playback, and stopping/resuming audio.
-        - **`audioworklet-registry.js`**:  Manages registration of AudioWorklet modules.
-    - **`media/`**:  Contains modules for media handling:
-        - **`media-handler.js`**:  Manages webcam and screen sharing functionalities using MediaStream API. Includes starting/stopping media streams, capturing video frames, and switching cameras.
-    - **`utils/`**:  Contains utility functions:
-        - **`utils.js`**:  Includes helper functions like `audioContext()` for creating and resuming AudioContext, and `base64ToArrayBuffer()` for converting base64 strings to ArrayBuffers.
-- **`assets/`**: Contains static assets such as images, icons, and favicons used in the UI.
-- **`cloudbuild.yaml`**:  Cloud Build configuration file for deploying the client application to Google Cloud Run.
-- **`Dockerfile`**: Dockerfile for building the client application's container image.
-- **`nginx.conf`**: Nginx configuration file for serving the client application from within a Docker container.
+- **`src/`**: Holds all the TypeScript/JavaScript source code, organized into subdirectories:
+    - **`api/`**: Contains modules for API communication:
+        - **`gemini-api.js`**: Handles WebSocket connection and communication with the backend server.
+    - **`audio/`**: Contains modules for audio processing:
+        - **`audio-recorder.js`**: Handles audio recording from the microphone.
+        - **`audio-recording-worklet.js`**: AudioWorklet processor for real-time audio processing.
+        - **`audio-streamer.js`**: Handles streaming and playback of audio received from the server.
+        - **`audioworklet-registry.js`**: Manages AudioWorklet module registration.
+    - **`character/`**: Contains the Live2D character rendering system:
+        - **`live2d/`**: Live2D integration modules:
+            - **`Live2DViewer.ts`**: Main viewer class managing the PixiJS application and Live2D model.
+            - **`Live2DModel.ts`**: Model wrapper with lip-sync, expressions, and auto-blink.
+            - **`index.ts`**: Module exports.
+    - **`media/`**: Contains modules for media handling:
+        - **`media-handler.js`**: Manages webcam and screen sharing functionalities.
+    - **`utils/`**: Contains utility functions:
+        - **`utils.js`**: Helper functions for audio and data conversion.
+- **`assets/`**: Contains static assets:
+    - **`live2d/`**: Live2D model files (see setup instructions below)
+    - **`favicon.ico`**: Application favicon
+- **`cloudbuild.yaml`**: Cloud Build configuration file for deployment.
+- **`Dockerfile`**: Dockerfile for building the container image.
+- **`nginx.conf`**: Nginx configuration for serving the application.
 
 ## Technologies Used
 
 The client application leverages the following web technologies:
 
-- **Vanilla JavaScript (ES6+):** For all client-side logic, interaction handling, and API communication.
-- **HTML5:** For structuring the user interface (both development and mobile UIs).
-- **CSS3:** For styling the user interface and ensuring responsiveness (using `style.css` and `mobile-style.css`).
+- **TypeScript/JavaScript (ES6+):** For all client-side logic, interaction handling, and API communication.
+- **PixiJS:** A powerful 2D rendering engine for WebGL/Canvas rendering of the Live2D character.
+- **pixi-live2d-display:** Library for rendering Live2D Cubism models in PixiJS.
+- **HTML5:** For structuring the user interface.
+- **CSS3:** For styling the user interface and ensuring responsiveness.
 - **WebAudio API:** For capturing audio from the microphone, processing audio data, and playing back audio responses.
-- **MediaStream API (getUserMedia, getDisplayMedia):** For accessing webcam and screen sharing video streams.
-- **WebSocket API:** For establishing and maintaining real-time, bidirectional communication with the backend server.
-- **EventEmitter3:** A lightweight JavaScript library for event handling, used for communication between audio components.
-- **Material Symbols Outlined (Google Fonts):** For icons used in the user interface.
-- **nginx:alpine:**  Base image for the Docker container, providing an efficient and lightweight web server for serving static files.
+- **MediaStream API:** For accessing webcam and screen sharing video streams.
+- **WebSocket API:** For real-time, bidirectional communication with the backend server.
+- **EventEmitter3:** For event handling between components.
+- **Vite:** Modern build tool for development and production builds.
+
+## Live2D Character Setup
+
+### Adding a Live2D Model
+
+1. **Obtain a Live2D Model**: You need a Live2D Cubism model (Cubism 4 `.model3.json` or Cubism 2 `.model.json` format).
+   
+   Free sample models are available from:
+   - [Live2D Cubism SDK](https://www.live2d.com/en/sdk/download/native/) (includes Hiyori, Mark samples)
+   - [Live2D Free Material](https://www.live2d.com/en/learn/sample/)
+
+2. **Place the Model Files**: Copy your model folder to `client/assets/live2d/`:
+   ```
+   client/assets/live2d/
+   └── your_model/
+       ├── your_model.model3.json
+       ├── your_model.moc3
+       ├── textures/
+       ├── motions/ (optional)
+       └── expressions/ (optional)
+   ```
+
+3. **Update the Model Path**: Edit `client/src/main.ts` to point to your model:
+   ```typescript
+   const modelUrl = '/assets/live2d/your_model/your_model.model3.json';
+   await viewer.loadLive2DModel(modelUrl, audioContext);
+   ```
+
+4. **Customize Parameters (if needed)**: If your model uses non-standard parameter names for mouth/eye controls, update `Live2DModel.ts`.
+
+See `assets/live2d/README.md` for detailed model setup instructions.
+
+### Live2D Licensing
+
+**Important**: Live2D models and SDK have specific licensing requirements:
+- **Free License**: For non-commercial/indie use (annual revenue < 10M JPY)
+- **Publication License**: Required for commercial use with significant revenue
+
+See: https://www.live2d.com/en/sdk/license/
 
 ## Project Structure
 
 ```
 client/
 ├── assets/
-│   └── ... (images, icons, favicon)
+│   ├── live2d/           # Live2D model files
+│   │   └── README.md     # Model setup instructions
+│   └── favicon.ico
 ├── src/
 │   ├── api/
 │   │   └── gemini-api.js
@@ -70,82 +124,129 @@ client/
 │   │   ├── audio-recording-worklet.js
 │   │   ├── audio-streamer.js
 │   │   └── audioworklet-registry.js
+│   ├── character/
+│   │   └── live2d/
+│   │       ├── Live2DViewer.ts
+│   │       ├── Live2DModel.ts
+│   │       └── index.ts
 │   ├── media/
 │   │   └── media-handler.js
-│   └── utils/
-│       └── utils.js
+│   ├── utils/
+│   │   └── utils.js
+│   └── main.ts
 ├── styles/
 │   ├── mobile-style.css
 │   └── style.css
 ├── index.html
 ├── mobile.html
+├── package.json
+├── tsconfig.json
+├── vite.config.js
 ├── cloudbuild.yaml
 ├── Dockerfile
 ├── nginx.conf
-└── README.md  (This file)
+└── README.md
 ```
 
 ## Development
 
+### Prerequisites
+
+- Node.js 18+ and npm
+- A running backend server
+
 ### Local Development Setup
 
-To develop and test the client application locally, you will need:
+1. **Install dependencies:**
+   ```bash
+   cd client
+   npm install
+   ```
 
-1.  **A running backend server:**  Follow the instructions in the main project README or the `server/README.md` to set up and run the backend server locally. Ensure the server is accessible at `ws://localhost:8081` (or the endpoint configured in `client/src/api/gemini-api.js` if you are using a different setup).
-2.  **A simple HTTP server:**  You can use Python's built-in simple HTTP server to serve the client files. Navigate to the `client/` directory in your terminal and run:
-    ```bash
-    python -m http.server 8000
-    ```
-    This will start a server on `http://localhost:8000`.
+2. **Start the development server:**
+   ```bash
+   npm run dev
+   ```
+   This will start the Vite development server on `http://localhost:5173`.
 
-### Running the Development UI and Mobile UI
+3. **Ensure the backend server is running** at `ws://localhost:8081` (or update the WebSocket endpoint in `main.ts`).
 
-- **Development UI:** Open your web browser and navigate to `http://localhost:8000/index.html`. This UI is useful for debugging and testing features, as it provides more detailed logging and UI elements for monitoring the WebSocket connection and function calls.
-- **Mobile UI:** Open your web browser and navigate to `http://localhost:8000/mobile.html` or `http://localhost:8000/mobile.html?mobile=true` (to force mobile view even on desktop). This UI provides a cleaner interface optimized for mobile devices and touch interactions.
+4. **Add a Live2D model** following the setup instructions above.
 
-### Development UI Features
+### Building for Production
 
-The development UI (`index.html`) includes features to aid in debugging and testing:
+```bash
+npm run build
+```
 
-- **Detailed WebSocket connection status:** Displays information about the WebSocket connection state and any connection errors in the browser's developer console.
-- **Function call monitoring and logging:** Logs function calls and API responses in the output chat area, providing insights into tool usage and data flow.
-- **Text input options:** Allows for testing text-based interactions without relying on voice input, simplifying testing of text-based features.
-- **Enhanced error reporting and visualization:** Displays more verbose error messages in the UI and browser console to help identify and resolve issues quickly.
+The built files will be in the `dist/` directory.
 
-### Production UI Features
+### Running Production Build Locally
 
-The mobile-optimized production UI (`mobile.html`) focuses on:
+```bash
+npm run preview
+```
 
-- **Clean, minimal interface:**  Provides a streamlined and uncluttered UI optimized for voice-first interaction and mobile use.
-- **Optimized for touch interactions:** UI elements and controls are designed for easy touch input on mobile devices.
-- **Streamlined error handling and recovery:**  Presents user-friendly error messages and attempts to handle connection issues gracefully.
-- **Optimized performance for mobile devices:** Uses efficient JavaScript code and minimal dependencies to ensure smooth performance on mobile browsers.
+## Character Features
+
+### Lip Sync
+
+The Live2D character automatically syncs mouth movements with audio output from the AI. The system:
+- Analyzes audio volume in real-time using Web Audio API
+- Maps volume levels to mouth opening parameters
+- Supports various parameter naming conventions used by different models
+
+### Auto-Blink
+
+The character automatically blinks at random intervals (2-6 seconds) for a natural appearance. Blinking can be disabled programmatically during certain expressions.
+
+### Expressions
+
+Supported expression presets:
+- `neutral` - Default expression
+- `happy` - Joy/happiness
+- `angry` - Anger
+- `sad` - Sadness
+- `relaxed` - Calm/relaxed
+- `surprised` - Surprise
+
+### Motions
+
+The viewer supports playing motion animations:
+- `idle` - Default idle/breathing animation
+- Custom motions defined in your model
 
 ## Troubleshooting
 
-### Common Issues and Troubleshooting Steps
+### Live2D Model Not Loading
 
-- **WebSocket Connection Failures:**
-    - **Verify WebSocket URL:** Double-check that the WebSocket URL in `client/src/api/gemini-api.js` is correctly configured to point to your running backend server (e.g., `ws://localhost:8081` for local development, or your Cloud Run backend URL for deployed setups).
-    - **Check Backend Service:** Ensure the backend server is running and accessible. Check its logs for any errors.
-    - **CORS Errors (Browser Console):** If you see CORS-related errors in the browser's developer console, it might indicate a configuration issue on the backend server side. Ensure the backend is configured to handle requests from `http://localhost:8000` (or your client's origin).
-    - **Firewall/Network Issues:** Check if any firewalls or network configurations are blocking WebSocket connections between the client and server.
+1. Check browser console for error messages
+2. Verify the model path is correct
+3. Ensure all model files (moc3, textures) are accessible
+4. Check if the model format is supported (Cubism 2 or 4)
 
-- **API Errors or Unexpected Behavior:**
-    - **Check Browser Developer Console (Network Tab, Console Tab):** Inspect the browser's developer console for any JavaScript errors, WebSocket errors, or network requests that are failing.
-    - **Server Logs:** Examine the backend server logs for any errors or exceptions occurring during request processing or Gemini API interactions.
-    - **API Key Configuration:** Verify that API keys are correctly configured in the backend server's environment variables or Secret Manager (if deployed on Google Cloud).
-    - **Quota Limits:** If you are encountering errors related to API quotas, check your Google Cloud project's API usage and quota limits in the Google Cloud Console.
+### Lip Sync Not Working
 
-- **Audio or Video Issues:**
-    - **Permissions:** Ensure that the browser has been granted permission to access the microphone and webcam. Check browser settings and prompts for media permissions.
-    - **Device Availability:** Verify that the microphone and webcam are properly connected and functioning on your system.
-    - **Audio Context State:** If audio playback is not working, check the browser's developer console for any WebAudio API errors related to AudioContext state or audio buffer processing.
+1. Verify your model has mouth parameters (ParamMouthOpenY or similar)
+2. Check if audio is being properly streamed
+3. The analyser connection may take a few seconds after model load
+
+### WebSocket Connection Issues
+
+- Verify the backend server is running at the expected endpoint
+- Check browser console for CORS or connection errors
+- Ensure no firewall is blocking WebSocket connections
+
+### Performance Issues
+
+- Live2D rendering requires WebGL support
+- Large or complex models may impact performance on mobile devices
+- Consider using lower-resolution textures for mobile deployments
 
 ## Further Information
 
-For more detailed information about the backend server, tool integrations, and deployment to Google Cloud, refer to the following README files:
+For more detailed information about the backend server, tool integrations, and deployment to Google Cloud, refer to:
 
-- **Main Project README (`README.md` in the project root):** Provides a high-level overview of the entire project, including architecture and getting started instructions.
-- **Server README (`server/README.md`):**  Details the server-side component, its architecture, configuration, and deployment.
-- **Cloud Functions README (`cloud-functions/README.md`):** Explains the setup and deployment of the Cloud Function tools.
+- **Main Project README (`README.md` in the project root):** Project overview and architecture.
+- **Server README (`server/README.md`):** Server component details and deployment.
+- **Cloud Functions README (`cloud-functions/README.md`):** Cloud Function tools setup.

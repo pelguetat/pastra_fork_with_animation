@@ -1,11 +1,10 @@
 // Import necessary modules - Vite will handle resolution
-import EventEmitter3 from 'eventemitter3'; // Assuming eventemitter3 is installed or loaded globally
 import { AudioRecorder } from './audio/audio-recorder.js';
 import { AudioStreamer } from './audio/audio-streamer.js';
 import { MediaHandler } from './media/media-handler.js';
 import { GeminiAPI } from './api/gemini-api.js';
 import { base64ToArrayBuffer } from './utils/utils.js';
-import { Viewer } from './character/features/vrmViewer/viewer.js';
+import { Live2DViewer } from './character/live2d/index.js';
 
 // Ensure DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
@@ -34,7 +33,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const mediaHandler = new MediaHandler();
   const wsEndpoint = `ws://${window.location.hostname}:8081`; // Use dynamic hostname
   const api = new GeminiAPI(wsEndpoint as any); // Cast endpoint to any as workaround
-  const viewer = new Viewer();
+  const viewer = new Live2DViewer();
 
   let isRecording = false;
   let hasShownSpeakingMessage = false;
@@ -46,25 +45,31 @@ document.addEventListener('DOMContentLoaded', () => {
   // Initialize media handler
   mediaHandler.initialize(videoPreview);
 
-  // Initialize Character Viewer
-  viewer.setup(characterCanvas);
-  
-  // Pass the main audioContext when loading the VRM
-  viewer.loadVrm('/assets/default.vrm', audioContext); 
-
-  // --- Remove analyser setup related to viewer itself --- 
-  // viewer.setupAudioAnalyser(audioContext); 
+  // Initialize Live2D Viewer
+  viewer.setup(characterCanvas).then(async () => {
+    // Load the Live2D model after setup is complete
+    // Live2D model path - using mao_pro model from assets
+    // You can change this to any other Live2D model in the assets folder
+    // Available models: /assets/live2d-models/mao_pro/, /assets/live2d-models/shizuku/
+    const modelUrl = '/assets/live2d-models/mao_pro/runtime/mao_pro.model3.json';
+    
+    try {
+      await viewer.loadLive2DModel(modelUrl, audioContext);
+      console.log('Live2D model loaded');
+    } catch (error) {
+      console.error('Failed to load Live2D model:', error);
+      logMessage('System: Failed to load character model. Check console for details.');
+    }
+  });
 
   // --- Connect AudioStreamer to Model's LipSync analyser --- 
   // We need to wait until the model and its lip sync are loaded.
-  // Let's poll or use a promise if the model loading provides one.
-  // For simplicity, using a timeout loop here - consider a better mechanism.
   let connectAttempts = 0;
   const maxConnectAttempts = 20; // ~5 seconds
   function connectAudioToModelAnalyser() {
-    if (viewer.model?.lipSyncAnalyser) {
-      audioStreamer.connectAnalyser(viewer.model.lipSyncAnalyser);
-      console.log("AudioStreamer connected to Model's LipSync Analyser.");
+    if (viewer.lipSyncAnalyser) {
+      audioStreamer.connectAnalyser(viewer.lipSyncAnalyser);
+      console.log("AudioStreamer connected to Live2D Model's Analyser.");
     } else if (connectAttempts < maxConnectAttempts) {
       connectAttempts++;
       console.log(`Model analyser not ready, retrying (${connectAttempts}/${maxConnectAttempts})...`);
@@ -74,16 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
   // Start the connection attempt after a short delay to allow model loading to begin
-  setTimeout(connectAudioToModelAnalyser, 500);
-
-  // --- Remove old connection logic --- 
-  /*
-  if (viewer.analyser) {
-    audioStreamer.connectAnalyser(viewer.analyser);
-  } else {
-    console.error('Viewer analyser node not ready after setup');
-  }
-  */
+  setTimeout(connectAudioToModelAnalyser, 1000);
 
   const apiAny = api as any;
 
@@ -124,7 +120,6 @@ document.addEventListener('DOMContentLoaded', () => {
         api.isSpeaking = true;
         lastAudioTurn = currentTurn;
         interruptButton.style.display = 'inline-block';
-        // viewer.setResponseActive(true); // Remove this
       }
       const arrayBuffer = base64ToArrayBuffer(audioData);
       audioStreamer.addPCM16(new Uint8Array(arrayBuffer));
@@ -146,15 +141,13 @@ document.addEventListener('DOMContentLoaded', () => {
     api.isSpeaking = false;  // Reset speaking state
     audioStreamer.complete();
     interruptButton.style.display = 'none';
-    // viewer.setResponseActive(false); // Remove this
   };
 
-  apiAny.onInterrupted = (data: any) => { // Add type
+  apiAny.onInterrupted = (data: any) => {
     logMessage('Gemini: Response interrupted');
     api.isSpeaking = false;
     audioStreamer.stop();  // Stop current playback and clear queue
     interruptButton.style.display = 'none';
-    // viewer.setResponseActive(false); // Remove this
     
     // Show visual feedback for interruption
     const messageElement = document.createElement('p');
@@ -179,8 +172,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (api.isSpeaking) {
         audioStreamer.stop();
         api.isSpeaking = false;
-        // viewer.setResponseActive(false); // Remove this
-
       }
 
       await audioContext.resume();
@@ -200,7 +191,6 @@ document.addEventListener('DOMContentLoaded', () => {
       micButton.innerHTML = '<span class="material-symbols-outlined">stop</span>';
     } catch (error) {
       console.error('Error starting recording:', error);
-      // Check error type before accessing message
       if (error instanceof Error) {
         logMessage('Error: ' + error.message);
       } else {
@@ -210,7 +200,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function stopRecording() {
-    if (!isRecording) return; // Avoid stopping if not recording
+    if (!isRecording) return;
     audioRecorder.stop();
     isRecording = false;
     hasShownSpeakingMessage = false;
@@ -225,7 +215,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     
     api.sendEndMessage();
-    // Don't set api.isSpeaking = false here, let onTurnComplete handle it
   }
 
   function sendTextMessage() {
@@ -243,13 +232,12 @@ document.addEventListener('DOMContentLoaded', () => {
         audioStreamer.stop();
         api.isSpeaking = false;
         interruptButton.style.display = 'none';
-        // viewer.setResponseActive(false); // Remove this
         logMessage('System: Interrupted model speech by text input');
-        api.sendInterrupt(); // Commented out - Method seems missing
+        api.sendInterrupt();
     }
 
     // Send text message
-    currentTurn++; // Increment turn for text messages too
+    currentTurn++;
     api.sendTextMessage(text);
   }
 
@@ -311,13 +299,11 @@ document.addEventListener('DOMContentLoaded', () => {
           audioStreamer.stop();
           api.isSpeaking = false;
           interruptButton.style.display = 'none';
-          // viewer.setResponseActive(false); // Remove this
           logMessage('System: Interrupted model speech manually');
-          // api.sendInterrupt(); // Commented out - Method seems missing
       }
   };
 
   // Initial log message
   logMessage("System: Initializing...");
 
-}); // End DOMContentLoaded 
+}); // End DOMContentLoaded
